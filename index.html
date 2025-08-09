@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sonny Angels Kras-Unboxing</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    canvas {
+      touch-action: none; /* voorkomt scrollen op mobiel */
+    }
+  </style>
+</head>
+<body className="bg-gradient-to-br from-pink-100 via-yellow-100 to-purple-100 min-h-screen flex items-center justify-center p-4 h-screen">
+
+  <div id="root" className="w-full max-w-5xl flex gap-6 h-screen items-center justify-center"></div>
+
+  <script type="text/babel">
+    const { useState, useRef, useEffect } = React;
+    const imgPath = (name) => `./${name}`;
+
+    function ScratchCard({ sonny, onFinish }) {
+      const canvasRef = useRef(null);
+      const containerRef = useRef(null);
+      const [done, setDone] = useState(false);
+
+      useEffect(() => {
+        setDone(false);
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d");
+        const coverImg = new Image();
+        coverImg.src = imgPath("blindbox.jpg");
+
+        coverImg.onload = () => {
+          canvas.width = containerRef.current.offsetWidth;
+          canvas.height = containerRef.current.offsetHeight;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(coverImg, 0, 0, canvas.width, canvas.height);
+          ctx.globalCompositeOperation = "destination-out";
+        };
+      }, [sonny]);
+
+      const scratch = (e) => {
+        if (done) return;
+
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d");
+        const rect = canvas.getBoundingClientRect();
+
+        const pos = (clientX, clientY) => ({
+          x: clientX - rect.left,
+          y: clientY - rect.top
+        });
+
+        let points = [];
+        if (e.touches) {
+          for (let t of e.touches) {
+            points.push(pos(t.clientX, t.clientY));
+          }
+        } else {
+          points.push(pos(e.clientX, e.clientY));
+        }
+
+        points.forEach(p => {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 25, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Check clear %
+        const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let cleared = 0;
+        for (let i = 3; i < pixels.length; i += 4) {
+          if (pixels[i] === 0) cleared++;
+        }
+        const percent = cleared / (canvas.width * canvas.height);
+        if (percent > 0.7) {
+          setDone(true);
+          setTimeout(() => onFinish(sonny), 1000);
+        }
+      };
+
+      return (
+        <div
+          ref={containerRef}
+          className="relative w-full max-w-md mx-auto rounded-lg shadow-lg"
+          style={{ maxHeight: '60vh', height: '60vh' }}
+        >
+          <img
+            src={imgPath(sonny)}
+            alt="Sonny"
+            className="w-full h-full object-contain rounded-lg select-none"
+            draggable="false"
+          />
+          <canvas
+            ref={canvasRef}
+            className="absolute top-0 left-0 w-full h-full rounded-lg"
+            onMouseMove={(e) => e.buttons === 1 && scratch(e)}
+            onTouchMove={scratch}
+          ></canvas>
+          {done && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-white text-3xl font-bold rounded-lg select-none">
+              🎉 Gevonden!
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    function App() {
+      const initialSonny = Array.from({ length: 12 }, (_, i) => `Sonny${i + 1}.png`);
+      const [remaining, setRemaining] = useState(initialSonny);
+      const [current, setCurrent] = useState(null);
+      const [found, setFound] = useState([]);
+
+      const newBox = (sonnyJustFound) => {
+        if (sonnyJustFound) {
+          setFound(found => [...found, sonnyJustFound]);
+        }
+        if (remaining.length === 0) {
+          alert("Je hebt alle Sonny's verzameld!");
+          setCurrent(null);
+          return;
+        }
+        const idx = Math.floor(Math.random() * remaining.length);
+        const chosen = remaining[idx];
+        setCurrent(chosen);
+        setRemaining(remaining.filter((_, i) => i !== idx));
+      };
+
+      useEffect(() => {
+        newBox();
+      }, []);
+
+      return (
+        <div className="flex gap-6 bg-white/60 rounded-2xl shadow-lg p-4 w-full h-screen max-w-5xl items-center justify-center">
+          {/* Sidebar met gevonden Sonny's */}
+          <div
+            className="flex flex-col w-48 bg-pink-50 rounded-xl p-3 overflow-hidden"
+            style={{ height: '100vh' }}
+          >
+            <h2 className="text-xl font-semibold mb-3 text-pink-600 text-center">Jouw Trofeeën</h2>
+            {found.length === 0 && <p className="text-gray-500 text-center">Nog geen gevonden</p>}
+            <div
+              className="flex flex-col gap-3 items-center"
+              style={{ height: 'calc(100vh - 3rem)', overflow: 'hidden' }}
+            >
+              {found.map((sonny, i) => (
+                <img
+                  key={i}
+                  src={imgPath(sonny)}
+                  alt={`Sonny ${i + 1}`}
+                  className="w-36 rounded-lg shadow"
+                  style={{ height: '22vh', objectFit: 'contain' }}
+                  draggable="false"
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Kraskaart rechts */}
+          <div className="flex flex-col flex-grow max-w-md h-[60vh]">
+            <h1 className="text-3xl font-bold text-pink-600 mb-4 text-center">
+              ✨ Sonny Angels Kras-Unboxing
+            </h1>
+            {current ? (
+              <ScratchCard sonny={current} onFinish={newBox} />
+            ) : (
+              <p className="text-center text-gray-700 text-xl mt-10">
+                Je hebt alle Sonny's verzameld! 🎉
+              </p>
+            )}
+            <p className="mt-4 text-gray-700 text-center text-lg">
+              Nog {remaining.length} Sonny's over om te vinden.
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+
+
+
+
+</body>
+</html>
